@@ -1,0 +1,53 @@
+version: '3.8'
+services:
+  postgres:
+    image: postgres:15
+    container_name: payflow-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: payflow
+      POSTGRES_USER: payflow
+      POSTGRES_PASSWORD: payflow_secret
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U payflow"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: payflow-redis
+    ports:
+      - "6379:6379"
+    command: redis-server --maxmemory 128mb --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  dynamodb-local:
+    image: amazon/dynamodb-local:latest
+    container_name: payflow-dynamodb
+    ports:
+      - "8000:8000"
+    command: "-jar DynamoDBLocal.jar -sharedDb -inMemory"
+
+  localstack:
+    image: localstack/localstack:3.0
+    container_name: payflow-localstack
+    ports:
+      - "4566:4566"
+    environment:
+      SERVICES: sqs, sns
+      DEFAULT_REGION: ap-south-1
+      DOCKER_HOST: unix:///var/run/docker.sock
+    volumes:
+      - ./docker/init-localstack.sh:/etc/localstack/init/ready.d/init.sh
+
+volumes:
+  postgres_data:
